@@ -101,7 +101,7 @@ export const useShowAboutDialog = () => {
             </li>
             <li>
               <a
-                href="https://www.audiotool.com/user/kepz/music"
+                href="https://www.audiotool.com/user/kepz"
                 target="_blank"
                 rel="noreferrer"
               >
