@@ -46,7 +46,7 @@ export const Footer = () => {
           <SiBandcamp size={SOCIAL_ICON_SIZE} className="icon" />
         </a>
         <a
-          href="https://www.audiotool.com/user/kepz/music"
+          href="https://www.audiotool.com/user/kepz"
           target="_blank"
           rel="noreferrer"
           title="Audiotool"

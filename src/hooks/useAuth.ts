@@ -47,15 +47,21 @@ export const useAuth = (): UseAuthReturn => {
     }
     hasInitialized.current = true
     const initializeAuth = async () => {
+      // Read before audiotool(), which strips the OAuth params from the URL
+      const params = new URLSearchParams(window.location.search)
+      const isOAuthCallback = params.has("code") || params.has("error")
+
       const result = await audiotool({
         clientId: CLIENT_ID,
         redirectUrl: REDIRECT_URL,
         scope: SCOPE,
       })
       setAuthResult(result)
-      setAuthError(
-        result.status === "unauthenticated" ? result.error?.message : undefined,
-      )
+      // Outside a login callback, errors come from refreshing a stale stored
+      // session, which should just look logged out
+      if (result.status === "unauthenticated" && isOAuthCallback) {
+        setAuthError(result.error?.message)
+      }
     }
 
     void initializeAuth()
