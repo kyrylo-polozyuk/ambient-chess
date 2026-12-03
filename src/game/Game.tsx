@@ -8,16 +8,14 @@ import {
   useState,
 } from "react"
 import {
-  AUDIOTOOL_STUDIO_BASE,
+  buildAudiotoolStudioUrl,
   extractProjectId,
-  openAudiotoolInWindow,
 } from "../ProjectSelector/projectId"
 import type { ChessboardRef, GameStatus } from "../chess/Chessboard"
 import { Chessboard } from "../chess/board/Chessboard"
 import { Icons } from "../components/Icon"
 import { AudiotoolContext } from "../context"
 import { useDialog } from "../dialog/useDialog"
-import { useAuth } from "../hooks/useAuth"
 import { SettingsDialogContent } from "../settings/SettingsDialogContent"
 import type { Settings } from "../settings/settings-context"
 import { useSettings } from "../settings/useSettings"
@@ -30,9 +28,6 @@ import {
   DEFAULT_PLAYER_DISPLAY_NAME,
   type GameMode,
 } from "./gameMode"
-
-const buildAudiotoolUrl = (projectUrl: string): string =>
-  `${AUDIOTOOL_STUDIO_BASE}${extractProjectId(projectUrl)}`
 
 const playerCardDisplayNames = (input: {
   mode: GameMode | undefined
@@ -64,7 +59,6 @@ export const Game = (props: {
   onExit: () => void | Promise<void>
 }) => {
   const { client } = useContext(AudiotoolContext)
-  const { loginStatus } = useAuth()
   const { showDialog, closeDialog, showConfirmation } = useDialog()
   const { piecesSoundAfterMoveOnly, setPiecesSoundAfterMoveOnly } =
     useSettings()
@@ -90,22 +84,7 @@ export const Game = (props: {
   const [blackPlayerName, setBlackPlayerName] = useState<string | undefined>(
     undefined,
   )
-  const [localDisplayName, setLocalDisplayName] = useState<string | undefined>(
-    undefined,
-  )
-
-  useEffect(() => {
-    if (!loginStatus?.loggedIn) {
-      setLocalDisplayName(undefined)
-      return
-    }
-    void (async () => {
-      const result = await loginStatus.getUserName()
-      setLocalDisplayName(
-        result instanceof Error ? undefined : trimUsername(result),
-      )
-    })()
-  }, [loginStatus])
+  const localDisplayName = client ? trimUsername(client.userName) : undefined
 
   const isVsCollaborator = mode === "vsCollaborator"
   const userColor =
@@ -119,18 +98,18 @@ export const Game = (props: {
   const boardFacesBlack = userColor === "b"
 
   const checkCollaboratorMode = useCallback(async () => {
-    if (!client || !loginStatus?.loggedIn) return
+    if (!client) return
     const projectId = extractProjectId(props.projectUrl)
     const parent = `projects/${projectId}`
     const [rolesResponse, projectResponse] = await Promise.all([
-      client.api.projectRoleService.listProjectRoles({
+      client.projectRoles.listProjectRoles({
         parent,
         pageSize: 50,
         pageToken: "",
         filter: "",
         orderBy: "",
       }),
-      client.api.projectService.getProject({ name: parent }),
+      client.projects.getProject({ name: parent }),
     ])
 
     const collaborators = (
@@ -143,11 +122,8 @@ export const Game = (props: {
 
     const hasMultipleCollaborators = collaborators.length >= 2 && owner
     if (hasMultipleCollaborators) {
-      const currentUserNameResult = await loginStatus.getUserName()
-      const currentUserName =
-        currentUserNameResult instanceof Error ? null : currentUserNameResult
       setMode("vsCollaborator")
-      setIsCurrentUserOwner(currentUserName === owner)
+      setIsCurrentUserOwner(client.userName === owner)
       setWhitePlayerName(trimUsername(owner))
       const blackUser = collaborators.find(
         (c) => c.userName !== owner,
@@ -156,19 +132,18 @@ export const Game = (props: {
       return true
     }
     return false
-  }, [client, loginStatus, props.projectUrl])
+  }, [client, props.projectUrl])
 
   // Auto-detect vsCollaborator when opening shared link (so black player sees flipped board)
   useEffect(() => {
-    if (loginStatus === undefined) return // Still loading auth - wait before deciding
-    if (!client || !loginStatus.loggedIn) {
+    if (!client) {
       setMode(DEFAULT_GAME_MODE)
       return
     }
     void checkCollaboratorMode().finally(() => {
       setMode((m) => (m === undefined ? DEFAULT_GAME_MODE : m))
     })
-  }, [checkCollaboratorMode, client, loginStatus])
+  }, [checkCollaboratorMode, client])
 
   const showShareDialog = useCallback(() => {
     const shareUrl = window.location.href
@@ -375,12 +350,9 @@ export const Game = (props: {
           <p>
             Press ▶ in{" "}
             <a
-              href={buildAudiotoolUrl(props.projectUrl)}
-              onClick={(e) => {
-                e.preventDefault()
-                openAudiotoolInWindow(buildAudiotoolUrl(props.projectUrl))
-              }}
-              rel="noreferrer"
+              href={buildAudiotoolStudioUrl(props.projectUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
             >
               Audiotool
             </a>{" "}

@@ -1,6 +1,5 @@
 import { Icons } from "../components/Icon"
 import { useDialog } from "../dialog/useDialog"
-import { openAudiotoolInWindow } from "../ProjectSelector/projectId"
 import {
   type GameMode,
   type GameModeIconKey,
@@ -63,11 +62,8 @@ export const GameModeButton = ({
                             In{" "}
                             <a
                               href={projectUrl}
-                              onClick={(e) => {
-                                e.preventDefault()
-                                openAudiotoolInWindow(projectUrl)
-                              }}
-                              rel="noreferrer"
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
                               Audiotool
                             </a>

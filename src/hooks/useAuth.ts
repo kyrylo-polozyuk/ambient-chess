@@ -1,4 +1,8 @@
-import { getLoginStatus, type LoginStatus } from "@audiotool/nexus"
+import {
+  audiotool,
+  type AuthenticatedClient,
+  type BrowserAuthResult,
+} from "@audiotool/nexus"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 // OIDC Configuration - same client as ambient-chess for Audiotool ecosystem
@@ -6,80 +10,75 @@ const CLIENT_ID = "d9c42b96-c08e-4afa-be36-9d3844777012"
 const REDIRECT_URL =
   import.meta.env.MODE === "development"
     ? "http://127.0.0.1:5173/"
-    : (import.meta.env.VITE_REDIRECT_URL as string | undefined) ??
-      "https://kyrylo-polozyuk.github.io/ambient-chess-restart/"
+    : ((import.meta.env.VITE_REDIRECT_URL as string | undefined) ??
+      "https://kyrylo-polozyuk.github.io/ambient-chess-restart/")
 const SCOPE = "project:write"
 
 export type AuthStatus = "checking" | "logged-out" | "logged-in"
 
 type UseAuthReturn = {
-  loginStatus: LoginStatus | undefined
+  client: AuthenticatedClient | undefined
   authStatus: AuthStatus
   loading: boolean
   authError: string | undefined
   handleLogin: () => void
+  handleLogout: () => void
+}
+
+const getAuthStatus = (
+  authResult: BrowserAuthResult | undefined,
+): AuthStatus => {
+  if (authResult === undefined) return "checking"
+  return authResult.status === "authenticated" ? "logged-in" : "logged-out"
 }
 
 export const useAuth = (): UseAuthReturn => {
-  const [loginStatus, setLoginStatus] = useState<LoginStatus | undefined>(
+  const [authResult, setAuthResult] = useState<BrowserAuthResult | undefined>(
     undefined,
   )
-  const [loading, setLoading] = useState<boolean>(false)
-  const [authStatus, setAuthStatus] = useState<AuthStatus>("checking")
   const [authError, setAuthError] = useState<string | undefined>(undefined)
   const hasInitialized = useRef(false) // TODO this is to avoid double execution in React StrictMode. Without this there is a 500 error, but we need to investigate it
 
-  // Initialize login status on mount and check for OAuth callback
+  // Initialize auth on mount, which also completes the OAuth callback if present
   useEffect(() => {
     // Prevent double execution in React StrictMode
     if (hasInitialized.current) {
       return
     }
     hasInitialized.current = true
-    const initializeLoginStatus = async () => {
-      const loginStatusResult = await getLoginStatus({
+    const initializeAuth = async () => {
+      const result = await audiotool({
         clientId: CLIENT_ID,
         redirectUrl: REDIRECT_URL,
         scope: SCOPE,
       })
-      setLoginStatus(loginStatusResult)
+      setAuthResult(result)
+      setAuthError(
+        result.status === "unauthenticated" ? result.error?.message : undefined,
+      )
     }
 
-    initializeLoginStatus()
+    void initializeAuth()
   }, [])
 
-  // Check authentication status on mount and when returning from OAuth flow
-  useEffect(() => {
-    const checkAuth = async () => {
-      if (loginStatus === undefined) {
-        return
-      }
-
-      if (loginStatus.loggedIn === false) {
-        setAuthStatus("logged-out")
-        setLoading(false)
-        setAuthError(undefined)
-      } else {
-        setAuthStatus("logged-in")
-        setLoading(false)
-        setAuthError(undefined)
-      }
-    }
-
-    checkAuth()
-  }, [loginStatus])
-
   const handleLogin = useCallback(() => {
-    if (loginStatus?.loggedIn === false) {
-      loginStatus.login()
+    if (authResult?.status === "unauthenticated") {
+      authResult.login()
     }
-  }, [loginStatus])
+  }, [authResult])
+
+  const handleLogout = useCallback(() => {
+    if (authResult?.status === "authenticated") {
+      authResult.logout()
+    }
+  }, [authResult])
 
   return {
-    loginStatus,
-    authStatus,
-    loading,
+    client: authResult?.status === "authenticated" ? authResult : undefined,
+    authStatus: getAuthStatus(authResult),
+    loading: false,
     authError,
     handleLogin,
+    handleLogout,
   }
 }

@@ -1,12 +1,8 @@
-import { type AudiotoolClient, type SyncedDocument } from "@audiotool/nexus"
+import { type SyncedDocument } from "@audiotool/nexus"
 import { useCallback, useEffect, useState } from "react"
 import { LoginScreen } from "./LoginScreen"
 import { ProjectSelector } from "./ProjectSelector/ProjectSelector"
-import {
-  AUDIOTOOL_STUDIO_BASE,
-  extractProjectId,
-  openAudiotoolInWindow,
-} from "./ProjectSelector/projectId"
+import { buildAudiotoolStudioUrl } from "./ProjectSelector/projectId"
 import { ProjectSyncedComponent } from "./ProjectSyncedComponent"
 import { Footer } from "./components/Footer"
 import { Icons } from "./components/Icon"
@@ -16,10 +12,10 @@ import { useAuth } from "./hooks/useAuth"
 import { SettingsProvider } from "./settings/SettingsProvider"
 
 export const App = () => {
-  const { loginStatus, authStatus, loading, authError, handleLogin } = useAuth()
+  const { client, authStatus, loading, authError, handleLogin, handleLogout } =
+    useAuth()
   const { showDialog, closeDialog } = useDialog()
 
-  const [client, setClient] = useState<AudiotoolClient | undefined>(undefined)
   const [nexus, setNexus] = useState<SyncedDocument | undefined>(undefined)
   const [projectUrl, setProjectUrl] = useState<string>("")
 
@@ -29,21 +25,18 @@ export const App = () => {
     if (urlParam) setProjectUrl(urlParam)
   }, [])
 
-  const handleLogout = async () => {
-    if (loginStatus?.loggedIn !== true) return
+  const logout = () => {
+    if (client === undefined) return
     setNexus(undefined)
-    setClient(undefined)
     setProjectUrl("")
     window.history.replaceState({}, "", window.location.pathname)
-    loginStatus?.logout()
+    handleLogout()
   }
 
-  const handleProjectConnected = async (
-    client: AudiotoolClient,
+  const handleProjectConnected = (
     newDocument: SyncedDocument,
     projectUrl: string,
   ) => {
-    setClient(client)
     setNexus(newDocument)
     setProjectUrl(projectUrl)
   }
@@ -59,16 +52,15 @@ export const App = () => {
         : window.location.pathname,
     )
     if (nexus !== undefined) await nexus.stop()
-    setClient(undefined)
     setNexus(undefined)
   }, [nexus])
 
   const getAppContents = (): React.ReactNode => {
-    if (authStatus !== "logged-in") return null
+    if (client === undefined) return null
     if (nexus === undefined) {
       return (
         <ProjectSelector
-          loginStatus={loginStatus}
+          client={client}
           onProjectConnected={handleProjectConnected}
           projectUrl={projectUrl}
           onProjectUrlChange={setProjectUrl}
@@ -119,21 +111,19 @@ export const App = () => {
             </div>
             <div className="user-info">
               {authStatus === "logged-in" && nexus && client && projectUrl && (
-                <button
+                <a
                   className="hug primary"
-                  onClick={() => {
-                    const projectId = extractProjectId(projectUrl)
-                    const url = `${AUDIOTOOL_STUDIO_BASE}${projectId}`
-                    openAudiotoolInWindow(url)
-                  }}
+                  href={buildAudiotoolStudioUrl(projectUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
                   ▶ Open Studio
-                </button>
+                </a>
               )}
               <button
                 className={`hug responsive ${loading ? "loading" : ""}`}
                 onClick={() => {
-                  if (authStatus === "logged-in") void handleLogout()
+                  if (authStatus === "logged-in") logout()
                   else handleLogin()
                 }}
                 disabled={loading}

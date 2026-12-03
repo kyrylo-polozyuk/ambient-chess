@@ -1,9 +1,4 @@
-import type { LoginStatus } from "@audiotool/nexus"
-import {
-  createAudiotoolClient,
-  type AudiotoolClient,
-  type SyncedDocument,
-} from "@audiotool/nexus"
+import type { AudiotoolClient, SyncedDocument } from "@audiotool/nexus"
 import { useCallback, useEffect, useState } from "react"
 import { Icons } from "../components/Icon"
 import { GetStartedIntro } from "./GetStartedIntro"
@@ -16,9 +11,8 @@ import {
 } from "./projectId"
 
 type ProjectSelectorProps = {
-  loginStatus: LoginStatus | undefined
+  client: AudiotoolClient
   onProjectConnected: (
-    client: AudiotoolClient,
     syncedDocument: SyncedDocument,
     projectUrl: string,
   ) => void
@@ -27,14 +21,13 @@ type ProjectSelectorProps = {
 }
 
 export const ProjectSelector = ({
-  loginStatus,
+  client,
   onProjectConnected,
   onProjectUrlChange,
   projectUrl,
 }: ProjectSelectorProps) => {
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | undefined>(undefined)
-  const [client, setClient] = useState<AudiotoolClient | undefined>(undefined)
   const [showProjectList, setShowProjectList] = useState<boolean>(false)
 
   const connectToProject = useCallback(
@@ -44,11 +37,6 @@ export const ProjectSelector = ({
         return
       }
       const currentUrl = urlToUse
-
-      if (!client) {
-        setError("Client not initialized")
-        return
-      }
 
       setLoading(true)
       setError(undefined)
@@ -66,14 +54,11 @@ export const ProjectSelector = ({
       )
 
       try {
-        const syncedDocument = await client.createSyncedDocument({
-          mode: "online",
-          project: projectId,
-        })
+        const syncedDocument = await client.open(projectId)
 
         // Start syncing
         await syncedDocument.start()
-        onProjectConnected(client, syncedDocument, currentUrl.trim())
+        onProjectConnected(syncedDocument, currentUrl.trim())
         setLoading(false)
       } catch (e) {
         setLoading(false)
@@ -89,59 +74,36 @@ export const ProjectSelector = ({
 
   const handleProjectSelected = (projectId: string) => {
     const projectUrl = `${AUDIOTOOL_STUDIO_BASE}${projectId}`
-    openAudiotoolInWindow(projectUrl)
     void connectToProject(projectUrl)
   }
 
-  // Create client on mount when loginStatus is available
   useEffect(() => {
-    if (!loginStatus || loginStatus.loggedIn === false) {
-      return
-    }
-
-    const initializeClient = async () => {
-      try {
-        const audiotoolClient = await createAudiotoolClient({
-          authorization: loginStatus,
-        })
-        setClient(audiotoolClient)
-      } catch (e) {
-        if (typeof e === "string") {
-          setError(e)
-        } else if (e instanceof Error) {
-          setError(e.message)
-        }
-      }
-    }
-
-    void initializeClient()
-  }, [loginStatus])
-
-  useEffect(() => {
-    // if projectUrl in URL matches the projectUrl prop and client is connected, automatically connect to the project
+    // if projectUrl in URL matches the projectUrl prop, automatically connect to the project
     const params = new URLSearchParams(window.location.search)
     const urlParam = params.get("projectUrl")
-    if (urlParam === projectUrl && client !== undefined && urlParam) {
+    if (urlParam === projectUrl && urlParam) {
       void connectToProject(urlParam)
     }
-  }, [client, projectUrl, connectToProject])
+  }, [projectUrl, connectToProject])
 
   const createNewProject = async () => {
     setLoading(true)
     setError(undefined)
 
-    const response = await client?.api.projectService.createProject({
+    const response = await client.projects.createProject({
       project: {
         displayName: "Ambient Chess",
       },
     })
 
     if (response instanceof Error) {
+      setLoading(false)
       setError(response.message)
       return
     }
 
-    if (response?.project === undefined) {
+    if (response.project === undefined) {
+      setLoading(false)
       return
     }
 
@@ -164,7 +126,7 @@ export const ProjectSelector = ({
             onClick={() => {
               void createNewProject()
             }}
-            disabled={loading || !client}
+            disabled={loading}
           >
             {loading ? (
               <Icons.Loader className="loading-spinner" />
@@ -177,7 +139,7 @@ export const ProjectSelector = ({
             <button
               className="secondary hug"
               onClick={() => setShowProjectList(true)}
-              disabled={loading || !client}
+              disabled={loading}
             >
               <Icons.List />
               Existing
@@ -185,7 +147,7 @@ export const ProjectSelector = ({
           )}
         </div>
 
-        {client && showProjectList && !loading && (
+        {showProjectList && !loading && (
           <ProjectList
             client={client}
             onSelected={handleProjectSelected}

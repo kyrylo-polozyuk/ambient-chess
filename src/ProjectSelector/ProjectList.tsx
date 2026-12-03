@@ -36,7 +36,7 @@ export const ProjectList = ({
           orderBy: "project.update_time desc",
         }
 
-        const response = await client.api.projectService.listProjects(request)
+        const response = await client.projects.listProjects(request)
 
         if (response instanceof Error) {
           throw response

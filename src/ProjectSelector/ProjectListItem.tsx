@@ -2,6 +2,7 @@ import { Icons } from "../components/Icon"
 import { trimUsername } from "../utils/username"
 import type { ProjectListItemType } from "./ProjectList"
 import "./ProjectListItem.css"
+import { AUDIOTOOL_STUDIO_BASE } from "./projectId"
 
 type ProjectListItemProps = {
   project: ProjectListItemType
@@ -17,12 +18,23 @@ export const ProjectListItem = ({
   const userNames = project.userNames ?? []
   const hasMultipleUsers = userNames.length > 1
   const collaboratorNames = userNames.map(trimUsername).join(", ")
+  const studioUrl = `${AUDIOTOOL_STUDIO_BASE}${project.id}`
 
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className="project-list-item secondary"
+    <a
+      href={studioUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => {
+        if (disabled) {
+          e.preventDefault()
+          return
+        }
+        onClick()
+      }}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
+      className={`project-list-item secondary${disabled ? " is-disabled" : ""}`}
     >
       <span className="project-list-item-content">
         {project.displayName}
@@ -45,6 +57,6 @@ export const ProjectListItem = ({
           <Icons.Users />
         </span>
       )}
-    </button>
+    </a>
   )
 }

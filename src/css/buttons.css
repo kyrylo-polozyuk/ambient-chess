@@ -89,6 +89,34 @@ button {
   }
 }
 
+/* Primary links that match button styling (e.g. Open Studio in the header). */
+a.primary.hug {
+  font-family: "Alan Sans", system-ui, sans-serif;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  min-width: auto;
+  width: auto;
+  color: var(--color-text);
+  background: var(--accent-0);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.primary.hug:hover {
+  background: var(--accent-1);
+}
+
+a.primary.hug:focus {
+  outline: none;
+}
+
 .loading-spinner {
   animation: rotate 1s linear infinite;
 }

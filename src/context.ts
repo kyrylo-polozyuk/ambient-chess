@@ -1,8 +1,8 @@
-import { type AudiotoolClient, type SyncedDocument } from "@audiotool/nexus"
+import { type AuthenticatedClient, type SyncedDocument } from "@audiotool/nexus"
 import { createContext } from "react"
 
 export type AudiotoolContextType = {
-  client: AudiotoolClient | undefined
+  client: AuthenticatedClient | undefined
   nexus: SyncedDocument | undefined
 }
 
